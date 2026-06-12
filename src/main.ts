@@ -4,32 +4,31 @@ import { join } from 'path';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
+  const grpcPort = process.env.GRPC_PORT ?? '50054';
+  const rabbitUrl = process.env.RABBITMQ_URL ?? 'amqp://localhost:5672';
+  const rabbitQueue = process.env.RABBITMQ_QUEUE ?? 'sales_queue';
+
   const app = await NestFactory.create(AppModule);
 
-  // gRPC Microservice
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.GRPC,
     options: {
       package: 'enrollment',
       protoPath: join(process.cwd(), '..', 'grpc-contracts', 'enrollment.proto'),
-      url: '0.0.0.0:50054',
+      url: `0.0.0.0:${grpcPort}`,
     },
   });
 
-  // RabbitMQ Microservice
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.RMQ,
     options: {
-      urls: ['amqp://localhost:5672'],
-      queue: 'sales_queue',
-      queueOptions: {
-        durable: true,
-      },
+      urls: [rabbitUrl],
+      queue: rabbitQueue,
+      queueOptions: { durable: true },
     },
   });
 
   await app.startAllMicroservices();
-  await app.listen(3004); // Or any unused port for the hybrid app
-  console.log('Enrollment Service listening (gRPC 50054 & RMQ sales_queue)');
+  console.log(`Enrollment Service listening (gRPC ${grpcPort} & RMQ ${rabbitQueue})`);
 }
 bootstrap();
